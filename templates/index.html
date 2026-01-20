@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classificador AutoU</title>
+    
+    <style>
+        /* Define a fonte e a cor de fundo da página*/
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            background: #f4f4f9; 
+            display: flex; 
+            justify-content: center; /* Centraliza o campo no meio da tela */
+            padding: 20px; 
+        }
+
+        /* Cartão que agrupa o conteúdo */
+        .card { 
+            background: white; 
+            width: 100%; 
+            max-width: 500px; /* Largura máxima para não ficar gigante em telas grandes */
+            padding: 30px; 
+            border-radius: 12px; /* Bordas arredondadas */
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); /* Sombra para dar destaque */
+        }
+
+        h1 { color: #333; text-align: center; margin-bottom: 20px; }
+
+        /* Caixa de texto */
+        textarea { 
+            width: 100%; 
+            padding: 10px; 
+            border: 1px solid #ddd; 
+            border-radius: 6px; 
+            margin-bottom: 10px; 
+            min-height: 100px; /* Altura mínima para ficar confortável */
+            box-sizing: border-box; /* Padding não aumenta a largura e mantém proporção*/
+        }
+
+        input[type="file"] { margin-bottom: 20px; }
+
+        /* Botão de envio */
+        button { 
+            width: 100%; 
+            padding: 12px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 6px; 
+            cursor: pointer; 
+            font-size: 16px; 
+            transition: 0.3s; /* Efeitoao passar o mouse */
+        }
+        button:hover { background: #0056b3; /* Fica mais escuro quando passa o mouse */ }
+
+        /* Área de resultado (começa escondida com display: none) */
+        .resultado { 
+            margin-top: 20px; 
+            padding: 15px; 
+            background: #e9ecef; 
+            border-radius: 6px; 
+            display: none; /* <--- O SEGREDO: Só aparece depois que a IA responde */
+        }
+
+        /* Etiquetas coloridas (Produtivo/Improdutivo) */
+        .badge { padding: 5px 10px; border-radius: 4px; font-weight: bold; color: white; }
+        .produtivo { background: #28a745;}
+        .improdutivo { background: #ffc107; color: #333;}
+
+        /* Mensagem de "Carregando..." */
+        .loader { display: none; text-align: center; margin-top: 10px; color: #666; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>Triagem de Email</h1>
+    
+    <form id="form-analise">
+        <p>Cole o texto ou envie um PDF:</p>
+        
+        <textarea name="texto" placeholder="Ex: Bom dia, gostaria de saber o status do chamado..."></textarea>
+        
+        <input type="file" name="arquivo" accept=".pdf">
+        
+        <button type="submit" id="btn-enviar">Classificar Email</button>
+    </form>
+
+    <div class="loader" id="loader">A IA está analisando...</div>
+
+    <div class="resultado" id="resultado">
+        <p><strong>Classificação:</strong> <span id="badge-class" class="badge"></span></p>
+        <p><strong>Sugestão de Resposta:</strong></p>
+        <p id="texto-resposta" style="font-style: italic; color: #555;"></p>
+    </div>
+</div>
+
+<script>
+    // Quando o usuário clicar em "Classificar Email"...
+    document.getElementById('form-analise').onsubmit = async function(e) {
+        e.preventDefault(); // IMPEDE que a página recarregue
+        
+        // Prepara a tela
+        document.getElementById('loader').style.display = 'block'; // Mostra o "Carregando..."
+        document.getElementById('resultado').style.display = 'none'; // Esconde resultados antigos
+        document.getElementById('btn-enviar').disabled = true; // Desabilita o botão para evitar cliques duplos
+
+        // Pega todos os dados do formulário automaticamente
+        const formData = new FormData(this);
+
+        try {
+            // Envia os dados para o backend e Faz o JS esperar a resposta chegar antes de continuar
+            const req = await fetch('/analisar', { 
+                method: 'POST', 
+                body: formData 
+            });
+            
+            // Converte a resposta JSON para objeto Javascript
+            const data = await req.json();
+
+            // Atualiza a tela com a resposta
+            document.getElementById('loader').style.display = 'none'; // Esconde o "Carregando..."
+            document.getElementById('btn-enviar').disabled = false; // Reabilita o botão
+
+            if (data.erro) {
+                alert('Erro: ' + data.erro); // Avisa se der erro no backend 
+            } else {
+                // Pega o elemento da badge
+                const badge = document.getElementById('badge-class');
+                
+                // Escreve o texto (Produtivo/Improdutivo)
+                badge.innerText = data.classificacao;
+                
+                // Troca a cor da etiqueta dependendo da resposta
+                badge.className = 'badge ' + (data.classificacao === 'Produtivo' ? 'produtivo' : 'improdutivo');
+                
+                // Escreve a sugestão de resposta
+                document.getElementById('texto-resposta').innerText = data.resposta_sugerida;
+                
+                // Mostra a caixa de resultado
+                document.getElementById('resultado').style.display = 'block';
+            }
+        } catch (error) {
+            // Se a internet cair ou o servidor estiver desligado
+            alert('Erro na conexão com o servidor');
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('btn-enviar').disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
